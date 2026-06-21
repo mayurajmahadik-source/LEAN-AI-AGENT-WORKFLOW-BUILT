@@ -1,0 +1,363 @@
+{
+  "name": "Support Triage Agent (Mocked AI - No Credentials Needed)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "support-triage",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1a111111-1111-1111-1111-111111111111",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "support-triage-webhook-mock"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "customer_name",
+              "value": "={{ $json.body.customer_name }}",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "email",
+              "value": "={{ $json.body.email }}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "message",
+              "value": "={{ $json.body.message }}",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "received_at",
+              "value": "={{ $now }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2b222222-2222-2222-2222-222222222222",
+      "name": "Normalize Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "m1",
+              "name": "category",
+              "value": "={{ $json.message.toLowerCase().includes('charge') || $json.message.toLowerCase().includes('payment') || $json.message.toLowerCase().includes('refund') ? 'billing' : ($json.message.toLowerCase().includes('login') || $json.message.toLowerCase().includes('password') || $json.message.toLowerCase().includes('error') ? 'technical' : 'other') }}",
+              "type": "string"
+            },
+            {
+              "id": "m2",
+              "name": "urgency",
+              "value": "={{ $json.message.toLowerCase().includes('urgent') || $json.message.toLowerCase().includes('asap') || $json.message.toLowerCase().includes('immediately') ? 'high' : ($json.message.toLowerCase().includes('soon') || $json.message.toLowerCase().includes('please') ? 'medium' : 'low') }}",
+              "type": "string"
+            },
+            {
+              "id": "m3",
+              "name": "summary",
+              "value": "=Mock summary: customer reported an issue described as \"{{ $json.message.slice(0, 80) }}{{ $json.message.length > 80 ? '...' : '' }}\"",
+              "type": "string"
+            },
+            {
+              "id": "m4",
+              "name": "customer_name",
+              "value": "={{ $json.customer_name }}",
+              "type": "string"
+            },
+            {
+              "id": "m5",
+              "name": "email",
+              "value": "={{ $json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "m6",
+              "name": "message",
+              "value": "={{ $json.message }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4d444444-4444-4444-4444-444444444444",
+      "name": "Mock AI Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [680, 300],
+      "notes": "Stands in for a real AI/LLM call. Uses simple keyword matching to fake classification, urgency, and summary so the workflow runs end-to-end with no API key needed. Swap this node for a real HTTP Request to OpenAI (or an AI Agent node) when you're ready to go live."
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "c1",
+                    "leftValue": "={{ $json.urgency }}",
+                    "rightValue": "high",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "High Urgency"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "c2",
+                    "leftValue": "={{ $json.urgency }}",
+                    "rightValue": "medium",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Medium Urgency"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "5e555555-5555-5555-5555-555555555555",
+      "name": "Route by Urgency",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "mock_destination",
+              "value": "Slack #support-urgent",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "would_have_sent",
+              "value": "=🚨 High urgency ticket\nFrom: {{ $json.customer_name }} ({{ $json.email }})\nCategory: {{ $json.category }}\nSummary: {{ $json.summary }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6f666666-6666-6666-6666-666666666666",
+      "name": "Mock Slack Alert",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1120, 180],
+      "notes": "Replace with a real Slack node (with OAuth credential) to actually post to a channel."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e1",
+              "name": "mock_destination",
+              "value": "support@example.com",
+              "type": "string"
+            },
+            {
+              "id": "e2",
+              "name": "would_have_sent",
+              "value": "=Subject: Support ticket: {{ $json.category }} ({{ $json.urgency }})\nFrom: {{ $json.customer_name }} ({{ $json.email }})\nSummary: {{ $json.summary }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7a777777-7777-7777-7777-777777777777",
+      "name": "Mock Email Support",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1120, 300],
+      "notes": "Replace with a real Gmail/Send Email node to actually deliver an email."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "g1",
+              "name": "mock_destination",
+              "value": "Google Sheet: Support Log",
+              "type": "string"
+            },
+            {
+              "id": "g2",
+              "name": "would_have_logged",
+              "value": "={{ { customer_name: $json.customer_name, email: $json.email, category: $json.category, urgency: $json.urgency, summary: $json.summary } }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8b888888-8888-8888-8888-888888888888",
+      "name": "Mock Log to Sheet",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1120, 420],
+      "notes": "Replace with a real Google Sheets node to actually log rows."
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  \"status\": \"received\",\n  \"category\": $json.category,\n  \"urgency\": $json.urgency,\n  \"summary\": $json.summary,\n  \"routed_to\": $json.mock_destination,\n  \"note\": \"This is a mocked workflow for assignment purposes. No real AI, Slack, Email, or Sheet was contacted.\"\n} }}",
+        "options": {}
+      },
+      "id": "9c999999-9999-9999-9999-999999999999",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.2,
+      "position": [1340, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Input": {
+      "main": [
+        [
+          {
+            "node": "Mock AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mock AI Response": {
+      "main": [
+        [
+          {
+            "node": "Route by Urgency",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Urgency": {
+      "main": [
+        [
+          {
+            "node": "Mock Slack Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mock Email Support",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mock Log to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mock Slack Alert": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mock Email Support": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mock Log to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
